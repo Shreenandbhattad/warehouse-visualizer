@@ -1697,6 +1697,7 @@ body.inside #bottomDock #walkbar {
   white-space: nowrap;
 }
 #bottomDock #buildLaunch {
+  position: static;
   height: 44px;
 }
 #topDock #stock {
