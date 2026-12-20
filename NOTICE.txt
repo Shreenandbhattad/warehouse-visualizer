@@ -1,0 +1,19 @@
+Site data
+
+Roads and buildings © OpenStreetMap contributors, ODbL.
+https://www.openstreetmap.org/copyright
+
+Terrain contains modified Copernicus DEM data.
+© DLR e.V. 2010 to 2014 and © Airbus Defence and Space GmbH 2014 to 2018.
+Provided under COPERNICUS by the European Union and ESA. All rights reserved.
+https://registry.opendata.aws/copernicus-dem/
+
+Imagery reference, Esri World Imagery and contributors.
+https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9
+
+Surface textures, Poly Haven, CC0.
+https://polyhaven.com/a/concrete_floor_02
+https://polyhaven.com/a/rough_plaster_03
+https://polyhaven.com/a/asphalt_02
+
+Three.js and SunCalc license notices are distributed in licenses.txt.
