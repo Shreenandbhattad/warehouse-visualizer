@@ -1,3 +1,4 @@
+import { createInterior } from "./interior.js";
 import { createCrew } from "./crew.js";
 import "./rent.js";
 import { setupDock } from "./controls.js";
@@ -600,6 +601,7 @@ function stopAt(i) {
   look();
 }
 function look() {
+  updatePrompt();
   eye.rotation.order = "YXZ";
   eye.rotation.set(phi, -theta, 0);
   draw();
@@ -638,7 +640,11 @@ function move(time) {
   const dt = Math.min(0.08, (time - prev) / 1000);
   prev = time;
   raf = 0;
-  if (walking === false || Object.values(pressed).some(Boolean) === false)
+  if (
+    driving ||
+    walking === false ||
+    Object.values(pressed).some(Boolean) === false
+  )
     return;
   const a =
       (pressed.w || pressed.arrowup ? 1 : 0) -
@@ -750,10 +756,17 @@ function draw() {
   navDraw();
   r.render(root, walking ? eye : cam);
 }
+function renderScale() {
+  const ratio = Math.min(devicePixelRatio, 1.5);
+  if (walking === false) return ratio;
+  return Math.min(ratio, Math.sqrt(1600000 / (innerWidth * innerHeight)));
+}
 function size() {
   let a = innerWidth / innerHeight,
     v = settings[selection] || settings[0],
     h = Math.max(v[2] / a, v[3] * (innerWidth < 700 ? 1.5 : 1.13));
+  const ratio = renderScale();
+  if (Math.abs(r.getPixelRatio() - ratio) > 0.01) r.setPixelRatio(ratio);
   r.setSize(innerWidth, innerHeight);
   Object.assign(cam, {
     left: (-a * h) / 2,
@@ -821,6 +834,10 @@ function update() {
     n.visible = k === 1 || ($(key).checked && (geoMode === false || k < 19));
   }
   syncActivity();
+  if (walking && refreshInterior == null)
+    refreshInterior = createInterior(model, root);
+  if (refreshInterior) refreshInterior(walking);
+  updatePrompt();
   sky();
 }
 function view(i) {
@@ -2100,6 +2117,7 @@ function compact(v) {
 }
 function openBuild() {
   if (model == null || buildActive) return;
+  if (driving) setDriving(false);
   previousView = {
     index: selection,
     pos: cam.position.clone(),
@@ -2223,7 +2241,19 @@ if (location.hash === "#render")
   };
 
 setupDock($);
+let refreshInterior;
 let driving = false;
+let nearTruck = false;
+function withinReach() {
+  if (activity.visible === false || walking === false) return false;
+  return flatDistance(eye.position, truck.position) <= 2.5;
+}
+function updatePrompt() {
+  const show = driving === false && withinReach();
+  if (nearTruck === show) return;
+  nearTruck = show;
+  document.body.classList.toggle("nearTruck", show);
+}
 let activityFrame = 0;
 let previousDriveTime = 0;
 let liftHeight = 0;
@@ -2362,16 +2392,21 @@ function splitEquipment() {
           p.x < 57.7
         ) {
           target = truck;
-          if (p.x < 55.105 && p.y < 1.81) target = carriage;
-          if (
-            p.y < 1.26 &&
-            ["Rubber", "Frame", "Zinc"].includes(o.material.name) &&
-            Math.abs(p.z + 18.73) > 0.385 &&
-            p.x > 55.24 &&
-            p.x < 57.38
-          ) {
-            target = wheels[(p.x > 56.38 ? 2 : 0) + (p.z > -18.73 ? 1 : 0)];
-          }
+          const wheel = wheels[(p.x > 56.38 ? 2 : 0) + (p.z > -18.73 ? 1 : 0)];
+          const isWheel = indices.every((index) => {
+            q.fromBufferAttribute(pos, index).applyMatrix4(o.matrixWorld);
+            const dx = q.x - 56.38 - wheel.position.x;
+            const dz = q.z + 18.73 - wheel.position.z;
+            return Math.abs(dz) < 0.124 && Math.hypot(dx, q.y - 0.927) < 0.317;
+          });
+          if (isWheel) target = wheel;
+          else if (
+            indices.every((index) => {
+              q.fromBufferAttribute(pos, index).applyMatrix4(o.matrixWorld);
+              return q.x < 55.105 && q.y < 1.81;
+            })
+          )
+            target = carriage;
         }
         if (target) {
           if (targets.has(target) === false) targets.set(target, []);
@@ -2533,11 +2568,18 @@ function action() {
     speed = 0;
     return;
   }
+  if (liftGoal > 0) {
+    liftGoal = 0;
+    return;
+  }
   if (readyToLift()) {
     carrying = true;
     liftGoal = 0.67;
     speed = 0;
-  } else liftGoal = liftGoal > 0 ? 0 : 0.67;
+  } else {
+    liftGoal = 0.67;
+    speed = 0;
+  }
 }
 function allowed(x, z, a) {
   for (const offset of [-2.04, -1.07, -0.16, 0.7]) {
@@ -2561,49 +2603,53 @@ function allowed(x, z, a) {
   }
   return true;
 }
-function driveCamera() {
+const cameraAim = new V();
+const cameraArm = new V();
+let followDistance = 1;
+function driveCamera(dt = 1) {
   const loc = truck.position;
   const dx = -Math.cos(heading),
     dz = Math.sin(heading);
-  const aim = loc.clone();
   if (cab) {
     eye.position.set(loc.x + dx * 0.22, 2.482, loc.z + dz * 0.22);
-    aim.set(loc.x + dx * 7, 1.36, loc.z + dz * 7);
+    cameraAim.set(loc.x + dx * 7, 1.36, loc.z + dz * 7);
   } else {
-    let dist = 4.4;
-    for (let step = 1; step < 4.4; step += 0.16) {
-      const x = loc.x - dx * step,
-        y = -loc.z + dz * step;
-      if (
-        x < 0.58 ||
-        x > 67.8 ||
-        y < 0.58 ||
-        y > 39.32 ||
-        obstacles
-          .slice(3, 11)
-          .some(
-            ([a, b, c, d]) =>
-              x > a - 0.29 && x < b + 0.29 && y > c - 0.29 && y < d + 0.29,
-          )
-      ) {
-        dist = step - 0.23;
+    const side = innerWidth < 600 ? 2.3 : 3.06;
+    cameraArm.set(dz * side - dx * 4.4, 0, -dx * side - dz * 4.4);
+    let clearance = 1;
+    for (let i = 1; i <= 36; i++) {
+      const x = loc.x + (cameraArm.x * i) / 36;
+      const y = -loc.z - (cameraArm.z * i) / 36;
+      if (x < 0.45 || x > 67.96 || y < 0.45 || y > 39.45) {
+        clearance = (i - 1) / 36;
         break;
       }
+      for (let j = 0; j < 11; j++) {
+        const [left, right, front, back] = obstacles[j];
+        if (
+          x > left - 0.2 &&
+          x < right + 0.2 &&
+          y > front - 0.2 &&
+          y < back + 0.2
+        ) {
+          clearance = (i - 1) / 36;
+          break;
+        }
+      }
+      if (clearance < 1) break;
     }
-    const side = innerWidth < 600 ? 2.3 : 3.06;
-    let across = side;
-    const cx = loc.x - dx * dist,
-      cz = loc.z - dz * dist;
-    while (across > 0.1 && blocked(cx + dz * across, -cz + dx * across, 0.18))
-      across -= 0.1;
-    eye.position.set(cx + dz * across, 5.46, cz - dx * across);
-    aim.set(
-      loc.x + dx * (dist < 2 ? 1.65 : 2.65),
-      1.25,
-      loc.z + dz * (dist < 2 ? 1.65 : 2.65),
-    );
+    followDistance = Math.min(clearance, followDistance + dt * 1.25);
+    eye.position.copy(loc).addScaledVector(cameraArm, followDistance);
+    eye.position.y = 5.46;
+    const lead = 1.35 + 1.3 * followDistance;
+    cameraAim.set(loc.x + dx * lead, 1.25, loc.z + dz * lead);
   }
-  eye.lookAt(aim);
+  eye.lookAt(cameraAim);
+}
+function displayText(id, value) {
+  const node = $(id);
+  if (node.textContent === value) return;
+  node.textContent = value;
 }
 function truckHud(t) {
   const d = flatDistance(forks(), dropPoint);
@@ -2612,21 +2658,25 @@ function truckHud(t) {
   else if (carrying && liftGoal === 0) cue = "Lowering pallet";
   else if (carrying && d < 1.1) cue = "Lower the pallet in the green bay";
   else if (carrying) cue = "Green bay, " + d.toFixed(1) + " m";
+  else if (liftGoal > 0) cue = "Lower the forks before pickup";
   else if (readyToLift()) cue = "Lift the pallet";
   else
     cue =
       "Drive to the pallet, " +
       flatDistance(forks(), freight.position).toFixed(1) +
       " m";
-  if (t < recentBlock && readyToLift() === false)
+  if (
+    t < recentBlock &&
+    readyToLift() === false &&
+    (carrying || liftGoal === 0)
+  )
     cue = "Path blocked. Reverse or steer clear.";
-  $("taskText").textContent = cue;
-  $("truckStats").textContent = "FORKLIFT   /   " + deliveries + " DELIVERED";
-  $("forkAction").textContent = delivered
-    ? "Again"
-    : liftGoal > 0
-      ? "Lower"
-      : "Lift";
+  displayText("taskText", cue);
+  displayText("truckStats", "FORKLIFT   /   " + deliveries + " DELIVERED");
+  displayText(
+    "forkAction",
+    delivered ? "Again" : liftGoal > 0 ? "Lower" : "Lift",
+  );
   goal.position.copy(dropPoint);
   goal.position.y = 0.626;
   beacon.visible = delivered === false;
@@ -2642,6 +2692,7 @@ function driveFrame(t, dt) {
   let target = 0;
   if (liftHeight === liftGoal) target = gas * (gas > 0 ? 4.3 : 2.9);
   if (inBay && gas > 0) target = 0;
+  if (carrying === false && readyToLift() && gas > 0) target = 0;
   const accel = target === 0 ? 12 : 6;
   speed += clamp(target - speed, -accel * dt, accel * dt);
   steering += clamp(turn - steering, -6 * dt, 6 * dt);
@@ -2670,19 +2721,19 @@ function driveFrame(t, dt) {
       delivered = true;
     }
   }
-  driveCamera();
-  truckHud(t);
 }
 function animateInside(t) {
   activityFrame = 0;
   if (activity.visible === false || document.hidden) return;
-  const dt = clamp((t - previousDriveTime) / 1000, 0, 0.32);
+  const dt = clamp((t - previousDriveTime) / 1000, 0, 0.15);
   if (driving || t - pedestrianTime > 66) {
     for (const animate of workers) animate(t / 1000);
     pedestrianTime = t;
     if (driving) {
-      const n = Math.max(1, Math.ceil(dt / 0.06));
+      const n = Math.max(1, Math.ceil(dt / 0.016));
       for (let i = 0; i < n; i++) driveFrame(t, dt / n);
+      driveCamera(dt);
+      truckHud(t);
     }
     previousDriveTime = t;
     if (driving || raf === 0) draw();
@@ -2692,6 +2743,7 @@ function animateInside(t) {
 function setDriving(on, stepOut = true) {
   if (on === driving) return;
   driving = on;
+  updatePrompt();
   driverKeys.clear();
   pressed = {};
   speed = 0;
@@ -2730,7 +2782,7 @@ function syncActivity() {
   document.body.classList.toggle("noStock", $("fit").checked === false);
   if (on === activity.visible) return;
   if (on && truckReady === false) createGame();
-  if (driving) setDriving(false, false);
+  if (driving) setDriving(false, walking);
   if (on === false) resetTruck();
   for (const [o, original, partial] of removedParts)
     o.geometry = on ? partial : original;
@@ -2742,7 +2794,7 @@ function syncActivity() {
   if (on) activityFrame = requestAnimationFrame(animateInside);
 }
 function toggleTruck() {
-  if (activity.visible) setDriving(driving === false);
+  if (driving || withinReach()) setDriving(driving === false);
 }
 function changeCamera() {
   cab = cab === false;
@@ -2761,7 +2813,10 @@ document.addEventListener("keydown", (e) => {
   )
     return;
   const k = e.key.toLowerCase();
-  if (k === "f" || (driving && ["escape", "r", "c", " "].includes(k))) {
+  if (
+    (k === "f" && (driving || withinReach())) ||
+    (driving && ["escape", "r", "c", " "].includes(k))
+  ) {
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
@@ -2776,7 +2831,14 @@ document.addEventListener("visibilitychange", () => {
   if (activity.visible && document.hidden === false && activityFrame === 0)
     activityFrame = requestAnimationFrame(animateInside);
 });
-window.addEventListener("blur", () => driverKeys.clear());
+function releaseDriver() {
+  driverKeys.clear();
+  speed = 0;
+  steering = 0;
+  previousDriveTime = performance.now();
+}
+window.addEventListener("blur", releaseDriver);
+document.addEventListener("visibilitychange", releaseDriver);
 
 loadModel("./assets/warehouse.glb.gz")
   .then((g) => {

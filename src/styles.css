@@ -1749,7 +1749,7 @@ body > footer {
   color: #17343f;
   background: var(--panel);
 }
-body.inside:not(.clean):not(.noStock):not(.driving) #playTruck {
+body.inside.nearTruck:not(.clean):not(.noStock):not(.driving) #playTruck {
   display: flex;
 }
 #playTruck {
