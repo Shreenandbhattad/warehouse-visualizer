@@ -1697,8 +1697,26 @@ body.inside #bottomDock #walkbar {
   white-space: nowrap;
 }
 #bottomDock #buildLaunch {
-  position: static;
+  position: absolute;
+  right: 0;
+  bottom: 0;
   height: 44px;
+  border-radius: 14px;
+}
+@media (min-width: 821px) {
+  #bottomDock {
+    width: calc(100% - 2 * var(--edge));
+    justify-content: center;
+    pointer-events: none;
+  }
+  #bottomDock > * {
+    pointer-events: auto;
+  }
+}
+@media (min-width: 821px) and (max-width: 1150px) {
+  #bottomDock {
+    padding-right: 146px;
+  }
 }
 #topDock #stock {
   position: static;
