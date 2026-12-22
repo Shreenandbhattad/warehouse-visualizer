@@ -272,7 +272,21 @@
       <p id="costnote"></p>
     </section>
 
-    <div id="topDock" role="group" aria-label="Viewer controls"></div>
+    <div id="topDock" role="group" aria-label="Viewer controls">
+      <button id="measureKey" class="key" aria-label="Warehouse dimensions" title="Warehouse dimensions" aria-controls="measurements" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 15 15 2l7 7L9 22zM6 11l3 3m0-6 2 2m1-5 3 3"/>
+        </svg>
+      </button>
+    </div>
+    <section id="measurements" hidden>
+      <svg id="measureLines" aria-hidden="true"></svg>
+      <div id="measureCard">
+        <div><strong>Dimensions</strong><button id="measureUnits" aria-label="Switch between metres and feet">m</button></div>
+        <dl id="measureValues"></dl>
+        <p>Revised double pitch, 10.55°</p>
+      </div>
+    </section>
     <div id="bottomDock" role="group" aria-label="Views and playback"></div>
 
     <button id="playTruck">

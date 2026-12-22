@@ -1,3 +1,4 @@
+import { setupDimensions } from "./dimensions.js";
 import { createInterior } from "./interior.js";
 import { createCrew } from "./crew.js";
 import "./rent.js";
@@ -755,6 +756,7 @@ function draw() {
   project();
   navDraw();
   r.render(root, walking ? eye : cam);
+  renderDimensions(buildActive ? null : selection);
 }
 function renderScale() {
   const ratio = Math.min(devicePixelRatio, 1.5);
@@ -2241,6 +2243,7 @@ if (location.hash === "#render")
   };
 
 setupDock($);
+const renderDimensions = setupDimensions(cam, plotL, plotW);
 let refreshInterior;
 let driving = false;
 let nearTruck = false;

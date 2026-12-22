@@ -2058,3 +2058,109 @@ body.geographic #sitebox {
     width: 130px;
   }
 }
+
+#topDock #measureKey[hidden],
+body.clean #measurements,
+body.building #measurements {
+  display: none;
+}
+#topDock #measureKey[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+#measureCard {
+  position: fixed;
+  z-index: 3;
+  top: 78px;
+  left: var(--edge);
+  background: var(--panel);
+  border-radius: 14px;
+  color: var(--ink);
+  box-shadow: var(--shade);
+  padding: 12px 14px;
+  width: 250px;
+  font-size: 12px;
+}
+#measureCard > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+#measureUnits {
+  padding: 4px 10px;
+  background: var(--tint);
+  font-size: 13px;
+  color: var(--ink);
+}
+#measureValues {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+#measureValues div {
+  display: flex;
+  justify-content: space-between;
+}
+#measureValues dd {
+  text-align: right;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#measureCard p {
+  font-size: 11px;
+}
+#measureLines {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+#measureLines path {
+  fill: none;
+  stroke: #153d48;
+  stroke-width: 1.5;
+}
+#measureLines path.outline {
+  stroke: #ffffffce;
+  stroke-width: 3.5;
+}
+#measureLines circle {
+  fill: #b94d1c;
+  stroke: white;
+}
+#measureLines rect {
+  fill: #153d48;
+}
+#measureLines text {
+  font-size: 12px;
+  font-weight: 650;
+  text-anchor: middle;
+  fill: white;
+}
+@media (max-width: 700px) {
+  #measureCard {
+    top: 68px;
+    font-size: 11px;
+    width: 230px;
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 365px) {
+  #topDock button.key {
+    width: 30px;
+  }
+  body header h1 {
+    font-size: 14px;
+  }
+}
+@media (max-height: 540px) {
+  #measureCard {
+    top: 58px;
+    max-height: 34vh;
+    overflow: auto;
+  }
+}
